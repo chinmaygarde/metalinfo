@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (macOS)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build tools
+        run: |
+          if ! command -v ninja >/dev/null 2>&1; then
+            brew install ninja
+          fi
+
+      - name: Configure and build (debug)
+        run: |
+          cmake --preset debug
+          cmake --build --preset debug
+
+      - name: Configure and build (release)
+        run: |
+          cmake --preset release
+          cmake --build --preset release
+
+      - name: Configure and build (release-universal)
+        run: |
+          cmake --preset release-universal
+          cmake --build --preset release-universal
+
+      - name: Verify universal binary and install target
+        run: |
+          ARCHS="$(lipo -archs build/release-universal/src/metalinfo)"
+          echo "Architectures: ${ARCHS}"
+          echo "${ARCHS}" | grep -qw arm64
+          echo "${ARCHS}" | grep -qw x86_64
+          cmake --install build/release-universal --prefix build/stage
+          test -x build/stage/bin/metalinfo

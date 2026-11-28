@@ -14,3 +14,6 @@ target_link_libraries(metalinfo
 )
 
 target_compile_options(metalinfo PRIVATE "-Wno-deprecated-declarations")
+
+include(GNUInstallDirs)
+install(TARGETS metalinfo RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

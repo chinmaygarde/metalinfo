@@ -1,0 +1,139 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: macos-latest
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+      tarball_url: ${{ steps.package.outputs.tarball_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build tools
+        run: |
+          if ! command -v ninja >/dev/null 2>&1; then
+            brew install ninja
+          fi
+
+      - name: Build universal release binary
+        run: |
+          cmake --preset release-universal
+          cmake --build --preset release-universal
+
+      - name: Package universal tarball
+        id: package
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          TARBALL="metalinfo-${VERSION}-macos-universal.tar.gz"
+
+          ARCHS="$(lipo -archs build/release-universal/src/metalinfo)"
+          echo "Architectures: ${ARCHS}"
+          echo "${ARCHS}" | grep -qw arm64
+          echo "${ARCHS}" | grep -qw x86_64
+
+          cmake --install build/release-universal --prefix stage
+          cp LICENSE README.md stage/
+          tar -czf "${TARBALL}" -C stage .
+
+          SHA256="$(shasum -a 256 "${TARBALL}" | awk '{print $1}')"
+          echo "${SHA256}  ${TARBALL}" > "${TARBALL}.sha256"
+
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "tarball=${TARBALL}" >> "${GITHUB_OUTPUT}"
+          echo "sha256=${SHA256}" >> "${GITHUB_OUTPUT}"
+          echo "tarball_url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${TARBALL}" >> "${GITHUB_OUTPUT}"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARBALL: ${{ steps.package.outputs.tarball }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "${TARBALL}" \
+            "${TARBALL}.sha256" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes
+
+  update-homebrew-tap:
+    name: Update Homebrew Tap
+    needs: release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check HOMEBREW_TAP_TOKEN
+        id: check-token
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -n "${HOMEBREW_TAP_TOKEN}" ]; then
+            echo "configured=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::notice::HOMEBREW_TAP_TOKEN secret is not set; skipping chinmaygarde/homebrew-tap update."
+            echo "configured=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Checkout chinmaygarde/homebrew-tap
+        if: steps.check-token.outputs.configured == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: chinmaygarde/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+
+      - name: Update Formula/metalinfo.rb
+        if: steps.check-token.outputs.configured == 'true'
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          TARBALL_URL: ${{ needs.release.outputs.tarball_url }}
+          SHA256: ${{ needs.release.outputs.sha256 }}
+        run: |
+          mkdir -p homebrew-tap/Formula
+          cat <<EOF > homebrew-tap/Formula/metalinfo.rb
+          class Metalinfo < Formula
+            desc "Command line utility that dumps information about Metal devices on macOS"
+            homepage "https://github.com/chinmaygarde/metalinfo"
+            url "${TARBALL_URL}"
+            sha256 "${SHA256}"
+            license "MIT"
+
+            depends_on macos: :sonoma
+
+            def install
+              bin.install "bin/metalinfo"
+            end
+
+            test do
+              assert_predicate bin/"metalinfo", :executable?
+            end
+          end
+          EOF
+
+      - name: Commit and push formula update
+        if: steps.check-token.outputs.configured == 'true'
+        working-directory: homebrew-tap
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/metalinfo.rb
+          if git diff --cached --quiet; then
+            echo "Formula is already up to date."
+          else
+            git commit -m "metalinfo ${VERSION}"
+            git push
+          fi

@@ -32,6 +32,16 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
+    },
+    {
+      "name": "release-universal",
+      "displayName": "Release (Universal)",
+      "description": "Universal (arm64 + x86_64) Release build using Ninja",
+      "inherits": "release",
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0"
+      }
     }
   ],
   "buildPresets": [
@@ -44,6 +54,11 @@
       "name": "release",
       "displayName": "Release",
       "configurePreset": "release"
+    },
+    {
+      "name": "release-universal",
+      "displayName": "Release (Universal)",
+      "configurePreset": "release-universal"
     }
   ]
 }
