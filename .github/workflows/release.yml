@@ -74,28 +74,28 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check HOMEBREW_TAP_TOKEN
-        id: check-token
+      - name: Check HOMEBREW_TAP_DEPLOY_KEY
+        id: check-key
         env:
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
         run: |
-          if [ -n "${HOMEBREW_TAP_TOKEN}" ]; then
+          if [ -n "${HOMEBREW_TAP_DEPLOY_KEY}" ]; then
             echo "configured=true" >> "${GITHUB_OUTPUT}"
           else
-            echo "::notice::HOMEBREW_TAP_TOKEN secret is not set; skipping chinmaygarde/homebrew-tap update."
+            echo "::notice::HOMEBREW_TAP_DEPLOY_KEY secret is not set; skipping chinmaygarde/homebrew-tap update."
             echo "configured=false" >> "${GITHUB_OUTPUT}"
           fi
 
       - name: Checkout chinmaygarde/homebrew-tap
-        if: steps.check-token.outputs.configured == 'true'
+        if: steps.check-key.outputs.configured == 'true'
         uses: actions/checkout@v4
         with:
           repository: chinmaygarde/homebrew-tap
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           path: homebrew-tap
 
       - name: Update Formula/metalinfo.rb
-        if: steps.check-token.outputs.configured == 'true'
+        if: steps.check-key.outputs.configured == 'true'
         env:
           VERSION: ${{ needs.release.outputs.version }}
           TARBALL_URL: ${{ needs.release.outputs.tarball_url }}
@@ -123,7 +123,7 @@ jobs:
           EOF
 
       - name: Commit and push formula update
-        if: steps.check-token.outputs.configured == 'true'
+        if: steps.check-key.outputs.configured == 'true'
         working-directory: homebrew-tap
         env:
           VERSION: ${{ needs.release.outputs.version }}
