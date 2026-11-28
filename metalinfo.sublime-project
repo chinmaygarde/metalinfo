@@ -2,7 +2,7 @@
   "build_systems": [
     {
       "name": "MetalInfo Build All",
-      "shell_cmd": "make",
+      "shell_cmd": "just",
       "working_dir": "${project_path}",
       "file_regex": "(.*):(\\d+):(\\d+)(.*)",
       "shell": true,
@@ -22,7 +22,7 @@
       {
         "initializationOptions" : {
           "binary": "system",
-          "clangd.compile-commands-dir": "build",
+          "clangd.compile-commands-dir": "build/debug",
           "clangd.background-index": true,
           "clangd.header-insertion": "never",
           "clangd.clang-tidy": true,
