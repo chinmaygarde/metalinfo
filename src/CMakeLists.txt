@@ -1,6 +1,8 @@
 
 add_executable(metalinfo
   main.mm
+  table.cc
+  table.h
 )
 
 target_compile_options(metalinfo PUBLIC "-fobjc-arc")
