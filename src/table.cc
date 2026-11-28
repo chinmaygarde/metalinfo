@@ -327,6 +327,36 @@ std::string FormatBytes(uint64_t bytes) {
   return std::format("{:.2f} {} ({} B)", scaled, suffix, FormatNumber(bytes));
 }
 
+std::string FormatBytesCompact(uint64_t bytes) {
+  constexpr uint64_t kKiB = 1024ULL;
+  constexpr uint64_t kMiB = kKiB * 1024ULL;
+  constexpr uint64_t kGiB = kMiB * 1024ULL;
+  constexpr uint64_t kTiB = kGiB * 1024ULL;
+
+  if (bytes < kKiB) {
+    return std::format("{} B", bytes);
+  }
+
+  uint64_t unit = kKiB;
+  std::string_view suffix = "KiB";
+  if (bytes >= kTiB) {
+    unit = kTiB;
+    suffix = "TiB";
+  } else if (bytes >= kGiB) {
+    unit = kGiB;
+    suffix = "GiB";
+  } else if (bytes >= kMiB) {
+    unit = kMiB;
+    suffix = "MiB";
+  }
+
+  if (bytes % unit == 0) {
+    return std::format("{} {}", bytes / unit, suffix);
+  }
+  const double scaled = static_cast<double>(bytes) / static_cast<double>(unit);
+  return std::format("{:.2f} {}", scaled, suffix);
+}
+
 std::string FormatByteRate(uint64_t bytes_per_second) {
   if (bytes_per_second == 0) {
     return "0 B/s";
@@ -361,6 +391,32 @@ std::string FormatByteRate(uint64_t bytes_per_second) {
       static_cast<double>(bytes_per_second) / static_cast<double>(unit);
   return std::format("{:.2f} {} ({} B/s)", scaled, suffix,
                      FormatNumber(bytes_per_second));
+}
+
+std::string FormatFrequency(uint64_t hz) {
+  constexpr uint64_t kKHz = 1000ULL;
+  constexpr uint64_t kMHz = 1000ULL * 1000ULL;
+  constexpr uint64_t kGHz = 1000ULL * 1000ULL * 1000ULL;
+
+  if (hz < kKHz) {
+    return std::format("{} Hz", hz);
+  }
+
+  uint64_t unit = kKHz;
+  std::string_view suffix = "kHz";
+  if (hz >= kGHz) {
+    unit = kGHz;
+    suffix = "GHz";
+  } else if (hz >= kMHz) {
+    unit = kMHz;
+    suffix = "MHz";
+  }
+
+  if (hz % unit == 0) {
+    return std::format("{} {} ({} Hz)", hz / unit, suffix, FormatNumber(hz));
+  }
+  const double scaled = static_cast<double>(hz) / static_cast<double>(unit);
+  return std::format("{:.2f} {} ({} Hz)", scaled, suffix, FormatNumber(hz));
 }
 
 }  // namespace metalinfo

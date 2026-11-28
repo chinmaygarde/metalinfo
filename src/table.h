@@ -65,6 +65,8 @@ void RenderBanner(std::ostream& out,
 
 std::string FormatNumber(uint64_t value);
 std::string FormatBytes(uint64_t bytes);
+std::string FormatBytesCompact(uint64_t bytes);
 std::string FormatByteRate(uint64_t bytes_per_second);
+std::string FormatFrequency(uint64_t hz);
 
 }  // namespace metalinfo
